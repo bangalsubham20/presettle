@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,6 +114,70 @@ class ReviewApiIntegrationTest {
                 .build();
 
         assertEquals(403, http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+
+    @Test
+    void rejectsNegativePage() throws Exception {
+        login("ana", "test-password");
+
+        var response = get("/api/reviews?page=-1");
+
+        assertEquals(400, response.statusCode(), response.body());
+    }
+
+    @Test
+    void rejectsPageSizeBelowMinimum() throws Exception {
+        login("ana", "test-password");
+
+        var response = get("/api/reviews?size=0");
+
+        assertEquals(400, response.statusCode(), response.body());
+    }
+
+    @Test
+    void rejectsPageSizeAboveMaximum() throws Exception {
+        login("ana", "test-password");
+
+        var response = get("/api/reviews?size=101");
+
+        assertEquals(400, response.statusCode(), response.body());
+    }
+
+    @Test
+    void returnsNotFoundForUnknownReview() throws Exception {
+        login("ana", "test-password");
+
+        UUID unknownId = UUID.randomUUID();
+
+        var response = get("/api/reviews/" + unknownId);
+
+        assertEquals(404, response.statusCode(), response.body());
+    }
+
+    @Test
+    void rejectsDecisionForUnknownReview() throws Exception {
+        login("ana", "test-password");
+
+        UUID unknownId = UUID.randomUUID();
+
+        var response = post(
+                "/api/reviews/" + unknownId + "/decision",
+                "{\"outcome\":\"APPROVE\",\"note\":\"Test decision\"}");
+
+        assertEquals(404, response.statusCode(), response.body());
+    }
+
+    @Test
+    void requiresAnOutcome() throws Exception {
+        Screening held = holdForReview();
+
+        login("ana", "test-password");
+
+        var response = post(
+                "/api/reviews/" + held.id() + "/decision",
+                "{\"note\":\"Test decision\"}");
+
+        assertEquals(400, response.statusCode(), response.body());
     }
 
     private Screening holdForReview() {
