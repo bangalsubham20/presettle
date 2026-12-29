@@ -50,7 +50,10 @@ class ScreeningController {
                     + "envelope after its Business Application Header (head.001.001.02), and returns "
                     + "ALLOW, REVIEW or BLOCK with the rules that fired. Authenticate with the X-API-Key header.")
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_XML_VALUE,
-            examples = @ExampleObject(name = "pacs.008", externalValue = "/samples/pacs008.xml")))
+            examples = {
+                    @ExampleObject(name = "pacs.008", externalValue = "/samples/pacs008.xml"),
+                    @ExampleObject(name = "pacs.008 with AppHdr", externalValue = "/samples/pacs008-enveloped.xml")
+            }))
     @ApiResponse(responseCode = "200", description = "Screened")
     @ApiResponse(responseCode = "400", description = "Invalid or unscreenable message",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE))

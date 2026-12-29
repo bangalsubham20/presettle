@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -21,8 +22,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import io.github.fonaziero.presettle.TestcontainersConfiguration;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -53,8 +56,7 @@ class ScreeningApiIntegrationTest {
 
         HttpResponse<String> response = post(validMessage().replace("E2E-20260929-0001", endToEndId), KEY);
 
-        assertEquals(200, response.statusCode(), response.body());
-        assertTrue(response.body().matches("(?s).*\"decision\":\"(ALLOW|REVIEW|BLOCK)\".*"), response.body());
+        assertScreened(response);
         String clientId = jdbc.sql("select client_id from screenings where end_to_end_id = :id")
                 .param("id", endToEndId).query(String.class).single();
         assertEquals("test-client", clientId);
@@ -89,12 +91,36 @@ class ScreeningApiIntegrationTest {
     }
 
     @Test
-    void keepsTheApiDocsPublic() throws Exception {
-        var response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/v3/api-docs")).build(),
-                HttpResponse.BodyHandlers.ofString());
+    void publishesBothScreeningExamplesAndAcceptsTheirXml() throws Exception {
+        var xml = JsonMapper.shared().readTree(get("/v3/api-docs"))
+                .at("/paths/~1v1~1screenings/post/requestBody/content/application~1xml");
+        assertEquals(2, xml.at("/schema/oneOf").size());
+        assertFalse(xml.path("schema").has("type"), "A single XML root prevents Swagger UI rendering both examples");
+        var examples = xml.path("examples");
+        // Swagger UI selects the first example by default.
+        assertEquals(List.of("pacs.008", "pacs.008 with AppHdr"), List.copyOf(examples.propertyNames()));
+        assertTrue(examples.findValues("externalValue").isEmpty());
 
-        assertEquals(200, response.statusCode());
-        assertTrue(response.body().contains("/v1/screenings"));
+        String bare = examples.at("/pacs.008/value").asString();
+        String enveloped = examples.at("/pacs.008 with AppHdr/value").asString();
+        assertEquals(get("/samples/pacs008.xml"), bare);
+        assertEquals(get("/samples/pacs008-enveloped.xml"), enveloped);
+        assertFalse(bare.contains("<AppHdr"));
+        assertTrue(enveloped.contains("<AppHdr"));
+        assertScreened(post(bare, KEY));
+        assertScreened(post(enveloped, KEY));
+    }
+
+    private static void assertScreened(HttpResponse<String> response) {
+        assertEquals(200, response.statusCode(), response.body());
+        assertTrue(response.body().matches("(?s).*\"decision\":\"(ALLOW|REVIEW|BLOCK)\".*"), response.body());
+    }
+
+    private String get(String path) throws Exception {
+        var response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), path);
+        return response.body();
     }
 
     private HttpResponse<String> post(String xml, String key) throws Exception {
