@@ -8,6 +8,8 @@ All notable changes to Presettle are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- The review queue says when it shows only the oldest 100 cases, with the real total, and points at History for
+  the rest
 - The review queue shows how long each pending case has waited ("12 min", "2 h 5 min"), refreshed with the
   queue, so an analyst can see what has waited longest; the exact screening time stays in the row
 - The screening API also accepts a message in an envelope with its Business Application Header
