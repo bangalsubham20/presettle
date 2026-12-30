@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 
@@ -19,6 +19,12 @@ import { ReviewTable } from './review-table';
       <p class="error" role="alert">{{ error() }}</p>
     }
     <app-review-table [items]="items()" [now]="now()" emptyText="No payments waiting for review." />
+    @if (hidden() > 0) {
+      <p class="muted" role="status">
+        Showing the oldest {{ items().length }} of {{ total() }}. Decide these first, or search for
+        a case in History.
+      </p>
+    }
   `,
 })
 export class Queue {
@@ -29,6 +35,8 @@ export class Queue {
   protected readonly error = signal('');
   /** The clock the waiting times are measured against: the queue's own refresh. */
   protected readonly now = signal(Date.now());
+  /** Cases the queue does not show because the page holds only the oldest 100. */
+  protected readonly hidden = computed(() => Math.max(0, this.total() - this.items().length));
 
   constructor() {
     timer(0, 5000)
