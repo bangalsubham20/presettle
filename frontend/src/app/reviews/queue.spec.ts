@@ -108,6 +108,27 @@ describe('Queue', () => {
     fixture.destroy();
   });
 
+  it('says when the queue shows only the oldest cases', () => {
+    const cut = { ...page, total: 140 };
+    const list = vi.fn().mockReturnValue(of(cut));
+    const { fixture, text } = render(list);
+
+    vi.advanceTimersByTime(0);
+    expect(text()).toContain(
+      'Showing the oldest 1 of 140. Decide these first, or search for a case in History.',
+    );
+    fixture.destroy();
+  });
+
+  it('keeps the notice out when the whole queue fits', () => {
+    const list = vi.fn().mockReturnValue(of(page));
+    const { fixture, text } = render(list);
+
+    vi.advanceTimersByTime(0);
+    expect(text()).not.toContain('Showing the oldest');
+    fixture.destroy();
+  });
+
   it('keeps refreshing after a failed request', () => {
     const list = vi
       .fn()
