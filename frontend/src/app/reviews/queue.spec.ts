@@ -34,7 +34,9 @@ describe('Queue', () => {
   afterEach(() => vi.useRealTimers());
 
   function render(list: ReturnType<typeof vi.fn>) {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ReviewApi, useValue: { list } }] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: ReviewApi, useValue: { list } }],
+    });
     const fixture = TestBed.createComponent(Queue);
     const text = () => {
       fixture.detectChanges();
@@ -66,9 +68,43 @@ describe('Queue', () => {
     expect(table?.caption?.textContent?.trim()).toBe('Review cases');
     const headers = Array.from(table?.querySelectorAll('thead th') ?? []);
     expect(headers.map((header) => header.textContent?.trim())).toEqual([
-      'Screened', 'Amount', 'Debtor', 'Creditor', 'Rules', 'Status',
+      'Screened',
+      'Amount',
+      'Debtor',
+      'Creditor',
+      'Rules',
+      'Status',
     ]);
     expect(headers.every((header) => header.getAttribute('scope') === 'col')).toBe(true);
+    fixture.destroy();
+  });
+
+  it('shows how long each pending case has waited, and keeps it current', () => {
+    vi.setSystemTime(new Date('2026-12-21T10:12:00Z'));
+    const list = vi.fn().mockReturnValue(of(page));
+    const { fixture } = render(list);
+
+    vi.advanceTimersByTime(0);
+    fixture.detectChanges();
+    const time = (fixture.nativeElement as HTMLElement).querySelector('time');
+    // The exact instant stays available, the label is the wait.
+    expect(time?.getAttribute('datetime')).toBe('2026-12-21T10:00:00Z');
+    expect(time?.closest('td')?.textContent).toContain('waiting 12 min');
+
+    // The queue refreshes every 5 seconds, so the wait follows the clock.
+    vi.advanceTimersByTime(10 * 60 * 1000);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('waiting 22 min');
+    fixture.destroy();
+  });
+
+  it('says a longer wait in hours', () => {
+    vi.setSystemTime(new Date('2026-12-21T12:05:00Z'));
+    const list = vi.fn().mockReturnValue(of(page));
+    const { fixture, text } = render(list);
+
+    vi.advanceTimersByTime(0);
+    expect(text()).toContain('waiting 2 h 5 min');
     fixture.destroy();
   });
 

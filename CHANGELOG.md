@@ -8,6 +8,8 @@ All notable changes to Presettle are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- The review queue shows how long each pending case has waited ("12 min", "2 h 5 min"), refreshed with the
+  queue, so an analyst can see what has waited longest; the exact screening time stays in the row
 - The screening API also accepts a message in an envelope with its Business Application Header
   (`AppHdr`, `head.001.001.02`), as FedNow sends it. The header is validated against its official schema
   and must name `pacs.008.001.08`; copies and possible duplicates (`CpyDplct`, `PssblDplct`) are rejected,

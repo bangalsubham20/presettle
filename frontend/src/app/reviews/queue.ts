@@ -18,7 +18,7 @@ import { ReviewTable } from './review-table';
     @if (error()) {
       <p class="error" role="alert">{{ error() }}</p>
     }
-    <app-review-table [items]="items()" emptyText="No payments waiting for review." />
+    <app-review-table [items]="items()" [now]="now()" emptyText="No payments waiting for review." />
   `,
 })
 export class Queue {
@@ -27,6 +27,8 @@ export class Queue {
   protected readonly items = signal<ReviewSummary[]>([]);
   protected readonly total = signal(0);
   protected readonly error = signal('');
+  /** The clock the waiting times are measured against: the queue's own refresh. */
+  protected readonly now = signal(Date.now());
 
   constructor() {
     timer(0, 5000)
@@ -45,6 +47,7 @@ export class Queue {
       .subscribe((page) => {
         this.items.set(page.items);
         this.total.set(page.total);
+        this.now.set(Date.now());
         this.error.set('');
       });
   }
