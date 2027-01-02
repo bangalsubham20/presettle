@@ -11,8 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.fonaziero.presettle.rules.internal.RuleEngine;
-import io.github.fonaziero.presettle.rules.internal.ScreeningRepository;
 import io.github.fonaziero.presettle.rules.internal.ScreeningMetrics;
+import io.github.fonaziero.presettle.rules.internal.ScreeningRepository;
 
 /**
  * Screens a payment against the configured rules and stores the result.
@@ -31,8 +31,7 @@ public class ScreeningService {
     private final ScreeningMetrics metrics;
 
     ScreeningService(ScreeningRepository repository, RuleEngine engine,
-                     ApplicationEventPublisher events, Clock clock,
-                     ScreeningMetrics metrics) {
+            ApplicationEventPublisher events, Clock clock, ScreeningMetrics metrics) {
         this.repository = repository;
         this.engine = engine;
         this.events = events;
@@ -46,23 +45,22 @@ public class ScreeningService {
      */
     @Transactional
     public Screening screen(Payment payment, String clientId) {
+        return metrics.recordDuration(() -> screenPayment(payment, clientId));
+    }
 
-        return metrics.recordDuration(() -> {
-            repository.lockAccount(payment.debtorAccount().key());
+    private Screening screenPayment(Payment payment, String clientId) {
+        repository.lockAccount(payment.debtorAccount().key());
+        // Read the clock only after the lock is held, so screenings of the same account are stored in
+        // the order they were serialized and each one sees all earlier ones in its velocity window.
+        // PostgreSQL stores microseconds.
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
 
-            // Read the clock only after the lock is held, so screenings of the same account are stored in
-            // the order they were serialized and each one sees all earlier ones in its velocity window.
-            // PostgreSQL stores microseconds.
-            Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        List<RuleHit> hits = engine.evaluate(payment, now);
+        Decision decision = Decision.mostSevere(hits);
+        UUID id = UUID.randomUUID();
 
-            List<RuleHit> hits = engine.evaluate(payment, now);
-            Decision decision = Decision.mostSevere(hits);
-            UUID id = UUID.randomUUID();
-
-            repository.insert(id, clientId, payment, decision, hits, now);
-            events.publishEvent(new ScreeningCompleted(id, clientId, payment, decision, hits, now));
-
-            return new Screening(id, decision, hits, now);
-        });
+        repository.insert(id, clientId, payment, decision, hits, now);
+        events.publishEvent(new ScreeningCompleted(id, clientId, payment, decision, hits, now));
+        return new Screening(id, decision, hits, now);
     }
 }
